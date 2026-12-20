@@ -346,30 +346,29 @@
     </style>
 
     <style>
-        /* ===== Klasik tema: sonuç görünümü (tek sütun, kaynak kartı gizli) ===== */
-        body.classic-mode.results-mode #sourceInfoCard,
-        body.classic-mode.results-mode #pageTitle { display: none; }
-        body.classic-mode.results-mode #mainGrid { display: flex; flex-direction: column; gap: 16px; width: 100%; max-width: 1100px; margin: 0 auto; }
-        body.classic-mode.results-mode #leftCol { width: 100%; }
-        body.classic-mode.results-mode #rightCol { order: -1; width: 100%; }
-        body.classic-mode.results-mode #controlCard { display: flex; align-items: center; justify-content: flex-end; gap: 8px; padding: 8px; border-radius: 16px; }
-        body.classic-mode.results-mode #controlCard > h3 { display: none; }
-        body.classic-mode.results-mode #controlCard > button { width: auto !important; margin: 0 !important; padding: 9px 16px; font-size: 11px; }
-        body.classic-mode.results-mode #editCoordsBtn { border-radius: 14px; }
-        body.classic-mode.results-mode #resultsPanel {
-            padding: 28px; border-radius: 24px;
-            background: linear-gradient(180deg, rgba(139,92,246,.07) 0%, rgba(18,17,26,1) 160px);
-            box-shadow: 0 30px 80px rgba(0,0,0,.45);
-        }
-        body.classic-mode.results-mode #barContainer { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-        body.classic-mode.results-mode #barContainer > * { margin: 0 !important; }
-        body.classic-mode.results-mode #proximityGrid { margin-top: 8px; }
-        .classic-card { transition: border-color .2s, transform .2s, background .2s; }
-        .classic-card:hover { border-color: rgba(255,255,255,.16); background: rgba(0,0,0,.35); transform: translateY(-1px); }
-        @media (max-width: 900px) {
-            body.classic-mode.results-mode #barContainer { grid-template-columns: 1fr; }
-            body.classic-mode.results-mode #proximityGrid { grid-template-columns: 1fr; }
-            body.classic-mode.results-mode #resultsPanel { padding: 18px; }
+        /* ===== Klasik tema: sade sıralı liste ===== */
+        .cl-row { display: grid; grid-template-columns: 28px 52px minmax(0,1fr) auto; column-gap: 16px; align-items: center;
+                  padding: 14px 4px 16px; border-bottom: 1px solid rgba(255,255,255,.06); }
+        .cl-row:last-child { border-bottom: 0; }
+        .cl-rank { font-size: 11px; color: #5b5870; font-variant-numeric: tabular-nums; letter-spacing: .04em; }
+        .cl-photo { width: 52px; height: 52px; border-radius: 10px; object-fit: cover; object-position: top; display: block; }
+        .cl-photo-empty { background: rgba(255,255,255,.04); }
+        .cl-name { font-size: 15px; font-weight: 600; color: #ecebf5; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .cl-cat { display: flex; align-items: center; gap: 6px; margin-top: 3px; font-size: 10px; letter-spacing: .12em; text-transform: uppercase; color: #7d7a93; }
+        .cl-cat i { width: 6px; height: 6px; border-radius: 50%; display: inline-block; }
+        .cl-pct { font-size: 28px; font-weight: 700; color: #fff; font-variant-numeric: tabular-nums; letter-spacing: -.02em; line-height: 1; }
+        .cl-pct small { font-size: 14px; font-weight: 500; color: #7d7a93; letter-spacing: 0; }
+        .cl-track { grid-column: 3 / 5; height: 2px; margin-top: 12px; background: rgba(255,255,255,.07); border-radius: 2px; overflow: hidden; }
+        .cl-track b { display: block; height: 100%; border-radius: 2px; opacity: .9; transition: width 1s cubic-bezier(.2,.7,.2,1); }
+        .cl-first { padding-top: 6px; }
+        .cl-first .cl-name { font-size: 18px; }
+        .cl-first .cl-pct { font-size: 44px; }
+        .cl-first .cl-pct small { font-size: 20px; }
+        .cl-first .cl-track { height: 3px; }
+        @media (max-width: 640px) {
+            .cl-row { grid-template-columns: 22px 44px minmax(0,1fr) auto; column-gap: 12px; }
+            .cl-photo { width: 44px; height: 44px; }
+            .cl-pct { font-size: 22px; } .cl-first .cl-pct { font-size: 32px; }
         }
     </style>
 </head>
@@ -3401,27 +3400,22 @@ function distanceToLabel(distance) {
                             </div>
                         </div>`;
                 } else {
-                    // Klasik tema: kart tasarımı, bölge rengiyle (haritadakiyle aynı)
+                    // Klasik tema: sade, tipografi odaklı sıralı liste
                     const cat = catOf(res.label);
                     const imgHtml = imgSrc
-                        ? `<img src="${imgSrc}" alt="${escHtml(res.label)}" class="group-thumb w-20 h-20 rounded-xl object-cover object-top border border-white/10" />`
-                        : `<div class="w-20 h-20 rounded-xl bg-white/5 border border-white/10"></div>`;
-                    row.className = "row-fade-in classic-card flex items-center gap-4 p-3 rounded-2xl border border-white/5 bg-black/25";
+                        ? `<img src="${imgSrc}" alt="" class="cl-photo" />`
+                        : `<div class="cl-photo cl-photo-empty"></div>`;
+                    const [ip, fp] = pct.split('.');
+                    row.className = "row-fade-in cl-row" + (idx === 0 ? " cl-first" : "");
                     row.innerHTML = `
-                        <div class="relative flex-shrink-0">
-                            ${imgHtml}
-                            <span class="absolute -top-1.5 -left-1.5 w-6 h-6 rounded-full text-[10px] font-bold flex items-center justify-center shadow-md" style="background:${cat.c}; color:#0b0a12">${idx + 1}</span>
+                        <span class="cl-rank">${String(idx + 1).padStart(2, '0')}</span>
+                        ${imgHtml}
+                        <div class="cl-main">
+                            <div class="cl-name" title="${escHtml(res.label)}">${escHtml(res.label)}</div>
+                            <div class="cl-cat"><i style="background:${cat.c}"></i>${cat.t}</div>
                         </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-baseline justify-between gap-3">
-                                <span class="text-sm font-semibold text-white truncate" title="${escHtml(res.label)}">${escHtml(res.label)}</span>
-                                <span class="text-2xl font-extrabold tabular-nums leading-none" style="color:${cat.c}">${pct}<span class="text-sm text-gray-500 font-bold">%</span></span>
-                            </div>
-                            <div class="text-[10px] uppercase tracking-wider text-gray-500 mt-0.5 mb-2 h-3">${cat.t}</div>
-                            <div class="w-full bg-black/40 h-2 rounded-full overflow-hidden">
-                                <div class="h-full rounded-full transition-all duration-1000" style="width: ${pct}%; background: linear-gradient(90deg, ${cat.c}88, ${cat.c});"></div>
-                            </div>
-                        </div>`;
+                        <div class="cl-pct">${ip}<small>.${fp}%</small></div>
+                        <div class="cl-track"><b style="width:${pct}%; background:${cat.c}"></b></div>`;
                 }
                 container.appendChild(row);
             });
