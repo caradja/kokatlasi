@@ -343,6 +343,27 @@
         body.results-mode:not(.classic-mode) #controlCard > h3 { display: none; }
         body.results-mode:not(.classic-mode) #controlCard > button { width: auto !important; flex: 0 0 auto; padding: 8px 12px; font-size: 11px; margin: 0 !important; }
         @media (max-height: 900px) { body.results-mode:not(.classic-mode) .stage-note { display: none; } }
+
+        /* ===== Panel aç/kapat + sadece harita modu ===== */
+        #panelToggleBtn { display: none; }
+        body.results-mode:not(.classic-mode).summary-mode #panelToggleBtn {
+            display: flex; position: fixed; z-index: 31; top: 100px; left: calc(24px + min(540px, 100vw - 48px) + 8px);
+            width: 30px; height: 56px; border-radius: 10px; align-items: center; justify-content: center;
+            background: rgba(18,17,26,.92); border: 1px solid rgba(255,255,255,.12); color: #e5e7eb; font-size: 12px; cursor: pointer;
+            transition: left .35s cubic-bezier(.2,.7,.2,1), background .2s;
+        }
+        #panelToggleBtn:hover { background: rgba(139,92,246,.3); }
+        #panelToggleBtn i { transition: transform .35s; }
+        body.panel-collapsed #panelToggleBtn { left: 12px !important; }
+        body.panel-collapsed #panelToggleBtn i { transform: rotate(180deg); }
+        body.results-mode:not(.classic-mode) #resultsPanel { transition: transform .35s cubic-bezier(.2,.7,.2,1), opacity .25s; }
+        body.panel-collapsed:not(.classic-mode) #resultsPanel { transform: translateX(calc(-100% - 40px)); opacity: 0; pointer-events: none !important; }
+        body.map-only header, body.map-only #resultsPanel, body.map-only #rightCol, body.map-only #periodTimeline,
+        body.map-only #mapLegend, body.map-only #mapZoom, body.map-only #panelToggleBtn,
+        body.panel-collapsed header, body.panel-collapsed #resultsPanel, body.panel-collapsed #rightCol, body.panel-collapsed #periodTimeline,
+        body.panel-collapsed #mapLegend, body.panel-collapsed #mapZoom { display: none !important; }
+        body.panel-collapsed #panelToggleBtn { opacity: .35; }
+        body.panel-collapsed #panelToggleBtn:hover { opacity: 1; }
     </style>
 
 </head>
@@ -372,6 +393,8 @@
             <button type="button" data-z="reset" aria-label="Görünümü sıfırla" title="Görünümü sıfırla" class="map-zoom-btn"><i class="fa-solid fa-expand"></i></button>
         </div>
     </div>
+
+    <button id="panelToggleBtn" type="button" onclick="togglePanel()" aria-label="Paneli aç/kapat" title="Paneli aç/kapat"><i class="fa-solid fa-chevron-left"></i></button>
 
     <header class="fade-in-up delay-1 w-full max-w-[1700px] mx-auto px-6 py-4 flex flex-col sm:flex-row justify-between items-center gap-4 z-10">
         <div class="flex items-center gap-3">
@@ -1048,7 +1071,7 @@ Demir Çağı'nın sonlarına doğru Avrasya'nın gördüğü ilk büyük ve org
         // Temizleme Butonu
         function clearAll() {
             lastResults = [];
-            document.body.classList.remove('results-mode', 'summary-mode', 'classic-mode');
+            document.body.classList.remove('results-mode', 'summary-mode', 'classic-mode', 'panel-collapsed', 'map-only');
             document.getElementById('proximityGrid').classList.add('hidden');
             document.getElementById('targetInput').value = "";
             document.getElementById('resultsPanel').classList.add('hidden');
@@ -1063,7 +1086,7 @@ Demir Çağı'nın sonlarına doğru Avrasya'nın gördüğü ilk büyük ve org
         function showInputCard() {
             if (document.body.classList.contains('results-mode')) {
                 document.getElementById('resultsPanel').classList.add('hidden');
-                document.body.classList.remove('results-mode', 'summary-mode', 'classic-mode');
+                document.body.classList.remove('results-mode', 'summary-mode', 'classic-mode', 'panel-collapsed', 'map-only');
             }
             document.getElementById('inputCard').classList.remove('hidden');
             const editBtn = document.getElementById('editCoordsBtn');
@@ -3542,6 +3565,27 @@ function distanceToLabel(distance) {
             else if (e.key === 'ArrowLeft') { e.preventDefault(); revealPrev(); }
         });
 
+        function refitMap() {
+            if (lastResults.length) updateMap(Math.min(revealIndex, lastResults.length), true);
+        }
+        function togglePanel() {
+            document.body.classList.toggle('panel-collapsed');
+            refitMap();
+        }
+        function toggleMapOnly(force) {
+            const on = typeof force === 'boolean' ? force : !document.body.classList.contains('map-only');
+            if (on && !document.body.classList.contains('results-mode')) return;
+            document.body.classList.toggle('map-only', on);
+            refitMap();
+        }
+        document.addEventListener('keydown', e => {
+            const tag = (e.target.tagName || '').toLowerCase();
+            if (tag === 'textarea' || tag === 'input' || e.ctrlKey || e.metaKey || e.altKey) return;
+            if (!document.body.classList.contains('results-mode') || document.body.classList.contains('classic-mode')) return;
+            if (e.key === 'h' || e.key === 'H') { e.preventDefault(); toggleMapOnly(); }
+            else if (e.key === 'Escape' && document.body.classList.contains('map-only')) toggleMapOnly(false);
+        });
+
         // ================== HARİTA ==================
         function initMap() {
             const svg = document.getElementById('mapSvg');
@@ -3586,8 +3630,10 @@ function distanceToLabel(distance) {
         // Sol kartın sağında kalan boş alan
         function leftPadPx() {
             if (window.innerWidth < 1024) return 0;
-            const r = document.getElementById('resultsPanel').getBoundingClientRect();
-            return r.width ? r.right + 16 : 0;
+            if (document.body.classList.contains('panel-collapsed') || document.body.classList.contains('map-only')) return 0;
+            const pnl = document.getElementById('resultsPanel');
+            if (!pnl.offsetWidth) return 0;
+            return 24 + pnl.offsetWidth + 16; // geçiş animasyonundan bağımsız, panelin gerçek yeri
         }
 
         function regionView(key) {
@@ -3616,9 +3662,9 @@ function distanceToLabel(distance) {
             const W = window.innerWidth, Hh = window.innerHeight;
             let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
             keys.forEach(k => { const b = MAP.regions[k].bb; x0 = Math.min(x0, b[0]); y0 = Math.min(y0, b[1]); x1 = Math.max(x1, b[2]); y1 = Math.max(y1, b[3]); });
-            const left = leftPadPx(), colW = 290; // sağdaki etiket sütunu
+            const left = leftPadPx(), colW = 150; // etiketler bölgelerin dışında durur
             const freeW = Math.max(300, W - left - colW - 30), freeH = Hh - 150;
-            let sc = Math.max((x1 - x0) * 1.3 / freeW, (y1 - y0) * 1.5 / freeH);
+            let sc = Math.max((x1 - x0) * 1.6 / freeW, (y1 - y0) * 1.9 / freeH);
             sc = Math.max(sc, 160 / W);               // aşırı yakınlaşma olmasın
             sc = Math.min(sc, fullView().w / W);
             const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
@@ -3643,22 +3689,61 @@ function distanceToLabel(distance) {
             const k = sc * (summary ? 1.05 : 1.15);
             let leaders = '', pills = '';
             if (summary) {
-                // etiketler sağda bir sütunda, bölge merkezlerine çizgiyle bağlı (kuzeyden güneye)
-                const items = lastResults.map(r => ({ res: r, key: regionKey(r.label) })).filter(o => o.key)
-                    .sort((a, b) => MAP.regions[a.key].cy - MAP.regions[b.key].cy);
-                const n = items.length;
-                if (n) {
-                    const step = Math.min(48, (Hh - 200) / n);
-                    const maxW = Math.max(...items.map(o => pillW(o.res))) * 1.05;
-                    const leftEdge = W - 70 - maxW;
-                    const startY = Math.max(110, Hh / 2 - (n - 1) * step / 2 + 20);
-                    items.forEach((o, i) => {
-                        const px = view.x + (leftEdge + pillW(o.res) * 1.05 / 2) * sc;
-                        const py = view.y + (startY + i * step) * sc;
-                        const m = pillMarkup(o.res, o.key, px, py, k, i * 90);
-                        leaders += m.leader; pills += m.pill;
-                    });
-                }
+                // etiketler kendi bölgesinin yanında; üst üste binenler birbirinden itilir
+                const items = lastResults.map(r => ({ res: r, key: regionKey(r.label) })).filter(o => o.key).map(o => {
+                    const reg = MAP.regions[o.key];
+                    const w = pillW(o.res) * 1.05, ph = 40;
+                    const ax = (reg.cx - view.x) / sc, ay = (reg.cy - view.y) / sc;
+                    const hw = (reg.bb[2] - reg.bb[0]) / 2 / sc, hh = (reg.bb[3] - reg.bb[1]) / 2 / sc;
+                    return Object.assign(o, { w, ph, ax, ay, hw, hh });
+                });
+                // etiketler bölgenin dışına, tüm bölgelerin ağırlık merkezinden dışarı doğru yerleşir
+                const gx = items.reduce((s, o) => s + o.ax, 0) / items.length, gy = items.reduce((s, o) => s + o.ay, 0) / items.length;
+                items.forEach((o, i) => {
+                    let dx = o.ax - gx, dy = o.ay - gy, len = Math.hypot(dx, dy);
+                    if (len < 40) { const a = -Math.PI / 2 + i * 2.4; dx = Math.cos(a); dy = Math.sin(a); len = 1; }
+                    dx /= len; dy /= len;
+                    const t = Math.min(Math.abs(dx) > 1e-3 ? o.hw / Math.abs(dx) : Infinity, Math.abs(dy) > 1e-3 ? o.hh / Math.abs(dy) : Infinity);
+                    const dist = Math.min(t, 260) + 46 + Math.abs(dx) * o.w / 2 + Math.abs(dy) * o.ph / 2;
+                    o.bdx = dx; o.bdy = dy; o.bdist = dist; o.x = o.ax + dx * dist; o.y = o.ay + dy * dist;
+                });
+                const padL = leftPadPx() + 12, minY = 86, maxY = Hh - 70, maxX = W - 70;
+                const svgEl = document.getElementById('mapSvg');
+                const pt = (sx, sy) => { const p = svgEl.createSVGPoint(); p.x = view.x + sx * sc; p.y = view.y + sy * sc; return p; };
+                const hitsRegion = (el, x, y, w, ph) => {
+                    if (!el || !el.isPointInFill) return false;
+                    for (let ix = -w / 2; ix <= w / 2 + 0.1; ix += 14) for (let iy = -ph / 2; iy <= ph / 2 + 0.1; iy += 10)
+                        if (el.isPointInFill(pt(x + ix, y + iy))) return true;
+                    return false;
+                };
+                const placed = [];
+                const order = items.slice().sort((p, q) => q.res.weight - p.res.weight);
+                order.forEach(o => {
+                    const base = Math.atan2(o.bdy, o.bdx);
+                    let best = null;
+                    const dists = [1, 1.35, 1.8, 2.4];
+                    const angs = [0, 20, -20, 40, -40, 65, -65, 90, -90, 120, -120, 150, -150, 180].map(d => d * Math.PI / 180);
+                    for (const dm of dists) for (const da of angs) {
+                        const ang = base + da, d = o.bdist * dm;
+                        let x = o.ax + Math.cos(ang) * d, y = o.ay + Math.sin(ang) * d;
+                        let pen = Math.abs(da) * 4 + (dm - 1) * 60;
+                        if (x - o.w / 2 < padL || x + o.w / 2 > maxX || y - o.ph / 2 < minY || y + o.ph / 2 > maxY) pen += 5000;
+                        x = Math.max(padL + o.w / 2, Math.min(maxX - o.w / 2, x));
+                        y = Math.max(minY + o.ph / 2, Math.min(maxY - o.ph / 2, y));
+                        items.forEach(q => { if (q !== o && hitsRegion(regEls[q.key], x, y, o.w, o.ph)) pen += 3000; });
+                        if (hitsRegion(regEls[o.key], x, y, o.w, o.ph)) pen += 400;
+                        placed.forEach(q => {
+                            if (Math.abs(q.x - x) < (q.w + o.w) / 2 + 8 && Math.abs(q.y - y) < (q.ph + o.ph) / 2 + 4) pen += 4000;
+                        });
+                        if (!best || pen < best.pen) best = { pen, x, y };
+                    }
+                    o.x = best.x; o.y = best.y;
+                    placed.push(o);
+                });
+                items.forEach((o, i) => {
+                    const m = pillMarkup(o.res, o.key, view.x + o.x * sc, view.y + o.y * sc, k, i * 90);
+                    leaders += m.leader; pills += m.pill;
+                });
             } else {
                 const res = lastResults[idx], key = regionKey(res.label);
                 if (key) {
@@ -3689,6 +3774,7 @@ function distanceToLabel(distance) {
             initMap();
             const summary = idx >= lastResults.length;
             document.body.classList.toggle('summary-mode', summary);
+            if (!summary) document.body.classList.remove('panel-collapsed');
             renderLegend(summary);
 
             const inRes = {};
